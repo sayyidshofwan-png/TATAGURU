@@ -804,6 +804,64 @@ function saveRiwayat(){var tg=byId('rw-tanggal').value;var jn=byId('rw-jenis').v
 function deleteRiwayat(idx){if(!confirm('Hapus riwayat ini?'))return;var it=state.inventaris.find(function(x){return x.id===currentRiwayatId;});if(!it||!it.riwayat)return;it.riwayat.splice(idx,1);renderRiwayatList();saveDataToStorage();showToast('Riwayat dihapus!','info');}
 function exportInventarisExcel(){if(!state.inventaris.length){showToast('Tidak ada data!','error');return;}var h='<table border="1"><tr><th>No</th><th>Bagian Prasarana</th><th>Satuan</th><th>Kategori</th><th>Jumlah</th><th>Baik</th><th>R.Ringan</th><th>R.Berat</th><th>Keadaan</th><th>%Rusak</th><th>Tahun</th><th>Lokasi</th><th>Nilai</th><th>Keterangan</th></tr>';state.inventaris.forEach(function(it,i){var k=getKeadaan(it);h+='<tr><td>'+(i+1)+'</td><td>'+esc(it.nama)+'</td><td>'+esc(it.satuan)+'</td><td>'+esc(it.kategori||'-')+'</td><td>'+(it.jumlah||0)+'</td><td>'+(it.jmlBaik||0)+'</td><td>'+(it.jmlRusakRingan||0)+'</td><td>'+(it.jmlRusakBerat||0)+'</td><td>'+k.label+'</td><td>'+k.pct.toFixed(1)+'%</td><td>'+esc(it.tahun||'-')+'</td><td>'+esc(it.lokasi||'-')+'</td><td>'+(it.nilai||0)+'</td><td>'+esc(it.keterangan||'-')+'</td></tr>';});h+='</table>';exportExcel('Prasarana_'+safeName(state.profile.kelas||'Kelas'),h);}
 function printInventaris(){if(!state.inventaris.length){showToast('Tidak ada data!','error');return;}var h='<table><tr><th colspan="10" class="head">PRASARANA KELAS - KONDISI BANGUNAN</th></tr><tr><td colspan="10" class="sub">Sekolah: '+esc(state.profile.sekolah||'-')+' | Kelas: '+esc(state.profile.kelas||'-')+' | Guru: '+esc(state.profile.nama||'-')+'</td></tr><tr><th>No</th><th>Bagian Prasarana</th><th>Satuan</th><th>Jumlah</th><th>Baik</th><th>R.Ringan</th><th>R.Berat</th><th>Keadaan</th><th>%Rusak</th><th>Keterangan</th></tr>';var tSat=0,tRusak=0;state.inventaris.forEach(function(it,i){var k=getKeadaan(it);tSat+=(it.jumlah||0);tRusak+=(it.jmlRusakRingan||0)+(it.jmlRusakBerat||0);h+='<tr><td class="num">'+(i+1)+'</td><td>'+esc(it.nama)+'</td><td class="num">'+esc(it.satuan)+'</td><td class="num">'+(it.jumlah||0)+'</td><td class="num">'+(it.jmlBaik||0)+'</td><td class="num">'+(it.jmlRusakRingan||0)+'</td><td class="num">'+(it.jmlRusakBerat||0)+'</td><td>'+k.label+'</td><td class="num">'+k.pct.toFixed(1)+'%</td><td>'+esc(it.keterangan||'-')+'</td></tr>';});var est=tSat?(tRusak/tSat*100).toFixed(1):'0.0';h+='<tr><td colspan="3" class="font-bold">TOTAL</td><td class="num font-bold">'+tSat+'</td><td colspan="3"></td><td class="font-bold">Estimasi</td><td class="num font-bold">'+est+'%</td><td></td></tr>';h+=signHTML();h+='</table>';openPrintWindow('Prasarana Kelas',h);}
+// ===== PATCH PERBAIKAN STATISTIK =====
+function getKeadaan(it){
+  var j=parseInt(it.jumlah,10)||0;
+  var rb=(parseInt(it.jmlRusakRingan,10)||0)+(parseInt(it.jmlRusakBerat,10)||0);
+  if(j===0)return{label:'Belum Dinilai',cls:'badge-belum',pct:0};
+  var pct=(rb/j)*100;
+  if((parseInt(it.jmlRusakBerat,10)||0)>0)return{label:'Rusak Berat',cls:'badge-berat',pct:pct};
+  if((parseInt(it.jmlRusakRingan,10)||0)>0)return{label:'Rusak Ringan',cls:'badge-ringan',pct:pct};
+  if((parseInt(it.jmlBaik,10)||0)>0)return{label:'Baik',cls:'badge-baik',pct:0};
+  return{label:'Belum Dinilai',cls:'badge-belum',pct:0};
+}
+function updateInventarisStatistik(){
+  var items=state.inventaris||[];
+  var e1=byId('inv-stat-jenis');if(e1)e1.innerText=items.length;
+  var tSat=0,tRusak=0;
+  items.forEach(function(it){
+    var j=parseInt(it.jumlah,10)||0;
+    var rb=(parseInt(it.jmlRusakRingan,10)||0)+(parseInt(it.jmlRusakBerat,10)||0);
+    tSat+=j;
+    tRusak+=rb;
+  });
+  var e2=byId('inv-stat-satuan');if(e2)e2.innerText=tSat;
+  var e3=byId('inv-stat-rusak');if(e3)e3.innerText=tRusak;
+  var pct=tSat>0?(tRusak/tSat*100):0;
+  var e4=byId('inv-stat-estimasi');if(e4)e4.innerText=pct.toFixed(1)+'%';
+  var e5=byId('stat-inventaris');if(e5)e5.innerText=items.length;
+}
+function renderInventarisTable(){
+  var tbody=byId('inventaris-tbody');if(!tbody)return;
+  var s=(byId('inv-search').value||'').toLowerCase();
+  var fk=byId('inv-filter-kategori').value;
+  var items=(state.inventaris||[]).filter(function(it){
+    var ms=!s||it.nama.toLowerCase().indexOf(s)!==-1;
+    var mk=!fk||it.kategori===fk;
+    return ms&&mk;
+  });
+  updateInventarisStatistik();
+  tbody.innerHTML='';
+  if(items.length===0){tbody.innerHTML=emptyRow(10,'Belum ada prasarana. Klik "Daftar Standar" atau "Tambah Prasarana".');return;}
+  items.forEach(function(it,idx){
+    var tr=document.createElement('tr');
+    tr.className='hover:bg-slate-50 border-b border-slate-200';
+    var k=getKeadaan(it);
+    var dis=it.locked?' disabled':'';
+    var fotoIco=it.foto?'<i class="fa-solid fa-image text-emerald-500 mr-1"></i>':'';
+    var lockIco=it.locked?'<i class="fa-solid fa-lock text-slate-400"></i>':'<i class="fa-solid fa-lock-open text-emerald-500"></i>';
+    tr.innerHTML='<td class="p-2 text-center font-bold text-slate-400">'+(idx+1)+'</td><td class="p-2 font-semibold text-slate-800">'+fotoIco+esc(it.nama)+'</td><td class="p-2 text-center"><select onchange="handleInvFieldChange('+idx+',\'satuan\',this.value)"'+dis+' class="px-1 py-0.5 text-[11px] border border-slate-300 rounded bg-white text-center"><option'+(it.satuan==='m²'?' selected':'')+'>m²</option><option'+(it.satuan==='Set'?' selected':'')+'>Set</option><option'+(it.satuan==='Unit'?' selected':'')+'>Unit</option><option'+(it.satuan==='Buah'?' selected':'')+'>Buah</option><option'+(it.satuan==='Titik'?' selected':'')+'>Titik</option><option'+(it.satuan==='Meter'?' selected':'')+'>Meter</option><option'+(it.satuan==='Batang'?' selected':'')+'>Batang</option><option'+(it.satuan==='Lembar'?' selected':'')+'>Lembar</option></select></td><td class="p-2 text-center"><input type="number" min="0" value="'+(it.jumlah||0)+'" oninput="handleInvFieldChange('+idx+',\'jumlah\',this.value)"'+dis+' class="w-14 px-1 py-1 text-center text-[11px] font-bold border border-slate-300 rounded bg-white"></td><td class="p-2 text-center"><input type="number" min="0" value="'+(it.jmlBaik||0)+'" oninput="handleInvFieldChange('+idx+',\'jmlBaik\',this.value)"'+dis+' class="w-12 px-1 py-1 text-center text-[11px] font-bold border border-emerald-300 rounded bg-emerald-50 text-emerald-700"></td><td class="p-2 text-center"><input type="number" min="0" value="'+(it.jmlRusakRingan||0)+'" oninput="handleInvFieldChange('+idx+',\'jmlRusakRingan\',this.value)"'+dis+' class="w-12 px-1 py-1 text-center text-[11px] font-bold border border-amber-300 rounded bg-amber-50 text-amber-700"></td><td class="p-2 text-center"><input type="number" min="0" value="'+(it.jmlRusakBerat||0)+'" oninput="handleInvFieldChange('+idx+',\'jmlRusakBerat\',this.value)"'+dis+' class="w-12 px-1 py-1 text-center text-[11px] font-bold border border-rose-300 rounded bg-rose-50 text-rose-700"></td><td class="p-2 text-center" id="inv-keadaan-'+idx+'"><span class="'+k.cls+' px-2 py-1 rounded-full text-[9px] font-bold">'+k.label+'</span><div class="text-[9px] text-slate-500 mt-0.5">'+k.pct.toFixed(1)+'% rusak</div></td><td class="p-2"><input type="text" value="'+esc(it.keterangan||'')+'" placeholder="Catatan" oninput="handleInvKeteranganChange('+idx+',this.value)"'+dis+' class="w-full px-2 py-1 text-[11px] border border-slate-300 rounded bg-white focus:outline-none focus:border-emerald-500"></td><td class="p-2 text-center"><div class="flex gap-1 justify-center"><button onclick="openInventarisModal('+it.id+')" class="text-sky-600 p-1" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button><button onclick="toggleLock('+it.id+')" class="text-slate-500 p-1" title="Kunci/Buka">'+lockIco+'</button><button onclick="openRiwayatModal('+it.id+')" class="text-amber-600 p-1" title="Riwayat"><i class="fa-solid fa-screwdriver-wrench"></i></button><button onclick="deleteInventaris('+it.id+')" class="text-rose-500 p-1" title="Hapus"><i class="fa-solid fa-trash-can"></i></button></div></td>';
+    tbody.appendChild(tr);
+  });
+}
+function handleInvFieldChange(idx,field,val){
+  var it=state.inventaris[idx];if(!it||it.locked)return;
+  if(field==='satuan'){it.satuan=val;}
+  else{var v=parseInt(val,10);if(isNaN(v))v=0;it[field]=v;}
+  renderInventarisTable();
+  saveDataToStorage();
+}
+// ===== END PATCH =====
 </script>
 </body>
 </html>
